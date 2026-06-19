@@ -1,0 +1,31 @@
+# Einzige Datei, die dein Freund neben dem Projektordner braucht.
+# Start: docker compose up --build
+
+name: trivy-scan-api
+
+services:
+  api:
+    build: .
+    image: trivy-scan-api:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - scan-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      STORAGE_PATH: /app/data/scans
+      DATA_MOUNT_PATH: /app/data
+      DOCKER_SCAN_VOLUME: trivy-scan-api_scan-data
+      LOG_LEVEL: INFO
+      TRIVY_IMAGE: aquasec/trivy:latest
+      DOWNLOAD_MAX_BYTES: 524288000
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  scan-data:

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import FileResponse
 
-from app.api.dependencies import ScanServiceDep, ScanWorkerDep
+from app.api.dependencies import ScanServiceDep, ScanWorkerDep, APIKeyDep
 from app.models.schemas import CreateScanRequest, ScanListItem, ScanResponse
 from app.services.scan_service import ScanNotFoundError, ScanNotReadyError
 
@@ -13,6 +13,7 @@ async def create_scan(
     body: CreateScanRequest,
     scan_service: ScanServiceDep,
     worker: ScanWorkerDep,
+    api_key: APIKeyDep,
 ) -> ScanResponse:
     response = scan_service.create_scan(str(body.download_url))
     worker.submit(scan_service.execute_scan(response.scan_id))
@@ -20,12 +21,19 @@ async def create_scan(
 
 
 @router.get("", response_model=list[ScanListItem])
-def list_scans(scan_service: ScanServiceDep) -> list[ScanListItem]:
+def list_scans(
+    scan_service: ScanServiceDep,
+    api_key: APIKeyDep,
+) -> list[ScanListItem]:
     return scan_service.list_scans()
 
 
 @router.get("/{scan_id}", response_model=ScanResponse)
-def get_scan(scan_id: str, scan_service: ScanServiceDep) -> ScanResponse:
+def get_scan(
+    scan_id: str,
+    scan_service: ScanServiceDep,
+    api_key: APIKeyDep,
+) -> ScanResponse:
     try:
         return scan_service.get_scan(scan_id)
     except ScanNotFoundError as exc:
@@ -33,7 +41,11 @@ def get_scan(scan_id: str, scan_service: ScanServiceDep) -> ScanResponse:
 
 
 @router.get("/{scan_id}/report")
-def get_scan_report(scan_id: str, scan_service: ScanServiceDep) -> FileResponse:
+def get_scan_report(
+    scan_id: str,
+    scan_service: ScanServiceDep,
+    api_key: APIKeyDep,
+) -> FileResponse:
     try:
         path = scan_service.get_report_path(scan_id)
     except ScanNotFoundError as exc:
@@ -49,7 +61,11 @@ def get_scan_report(scan_id: str, scan_service: ScanServiceDep) -> FileResponse:
 
 
 @router.get("/{scan_id}/sbom")
-def get_scan_sbom(scan_id: str, scan_service: ScanServiceDep) -> FileResponse:
+def get_scan_sbom(
+    scan_id: str,
+    scan_service: ScanServiceDep,
+    api_key: APIKeyDep,
+) -> FileResponse:
     try:
         path = scan_service.get_sbom_path(scan_id)
     except ScanNotFoundError as exc:
@@ -65,7 +81,11 @@ def get_scan_sbom(scan_id: str, scan_service: ScanServiceDep) -> FileResponse:
 
 
 @router.delete("/{scan_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_scan(scan_id: str, scan_service: ScanServiceDep) -> None:
+def delete_scan(
+    scan_id: str,
+    scan_service: ScanServiceDep,
+    api_key: APIKeyDep,
+) -> None:
     try:
         scan_service.delete_scan(scan_id)
     except ScanNotFoundError as exc:

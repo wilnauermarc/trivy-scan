@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import scans
 from app.config import get_settings
 from app.logging_config import setup_logging
+from app.services.auth_service import APIKeyManager
+from app.services.rate_limiter import RateLimiter, RateLimitConfig
 from app.workers.scan_worker import ScanWorker
 
 
@@ -15,6 +17,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     setup_logging(settings)
     settings.storage_path.mkdir(parents=True, exist_ok=True)
+
+    # Initialize API key manager and rate limiter
+    app.state.api_key_manager = APIKeyManager(settings.storage_path)
+    app.state.rate_limiter = RateLimiter(
+        default_config=RateLimitConfig(
+            requests_per_minute=100, requests_per_hour=5000
+        )
+    )
+
+    # Initialize scan worker
     app.state.scan_worker = ScanWorker()
 
     yield

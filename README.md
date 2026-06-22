@@ -10,6 +10,7 @@ REST-API zum Herunterladen von TAR-Archiven mit Projektquellcode, Ausführen ein
 - Dateibasierte Speicherung (ein Ordner pro Scan)
 - OpenAPI/Swagger unter `/docs`
 - Download-Limit: 500 MB, Timeout: 5 Minuten
+- **API Key Authentication** mit Rate Limiting (100 Req/min, 5000 Req/h)
 
 ## Voraussetzungen
 
@@ -21,7 +22,11 @@ REST-API zum Herunterladen von TAR-Archiven mit Projektquellcode, Ausführen ein
 ## Schnellstart mit Docker Compose
 
 ```bash
+# 1. API Keys generieren
 cd trivy-scan-api
+./manage_keys.sh generate myapp
+
+# 2. Docker starten
 docker compose up --build
 ```
 
@@ -33,6 +38,8 @@ Die API ist danach erreichbar unter:
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
 - Health: http://localhost:8000/health
+
+**Wichtig:** Die API Keys müssen **vor** `docker compose up` generiert werden, damit sie im Container verfügbar sind.
 
 ## Lokale Entwicklung (ohne Docker)
 
@@ -59,16 +66,70 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | `GET` | `/api/v1/scans/{scanId}/sbom` | `sbom.cdx.json` laden |
 | `DELETE` | `/api/v1/scans/{scanId}` | Scan und Dateien löschen |
 
-### Scan starten
+## Authentifizierung
+
+Alle API-Endpunkte erfordern einen **API Key** im Header `X-API-Key`.
+
+### Workflow
+
+**1. API Key generieren (lokal im Projekt):**
+
+```bash
+./manage_keys.sh generate myapp
+```
+
+Speichert den Key (bcrypt-gehashed) in `data/scans/api_keys.txt`.
+
+**2. Docker starten:**
+
+```bash
+docker compose up --build
+```
+
+Der Bind Mount (`./data:/app/data`) macht die Keys sofort im Container verfügbar.
+
+**3. API testen:**
+
+```bash
+API_KEY="sk_..."  # aus dem generate-Befehl
+curl http://localhost:8000/api/v1/scans -H "X-API-Key: $API_KEY"
+```
+
+### Key-Management
+
+```bash
+./manage_keys.sh generate myapp     # Neuen Key generieren
+./manage_keys.sh list               # Alle Keys auflisten
+./manage_keys.sh revoke myapp       # Key widerrufen
+```
+
+### Rate Limiting
+
+Jeder API Key ist Rate-Limited:
+- **100 Requests pro Minute**
+- **5000 Requests pro Stunde**
+
+Bei Überschreitung kommt `HTTP 429 Too Many Requests`.
+
+## Verwendungsbeispiele
+
+**Variablen setzen:**
+
+```bash
+API_KEY="sk_..."        # Aus ./manage_keys.sh generate
+DOWNLOAD_URL="https://github.com/project/archive/main.zip"
+```
+
+**Scan starten:**
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/scans \
   -H "Content-Type: application/json" \
-  -d '{"downloadUrl": "https://example.com/project.tar.bz2"}'
+  -H "X-API-Key: $API_KEY" \
+  -d "{\"downloadUrl\": \"$DOWNLOAD_URL\"}"
 ```
 
 Antwort:
-
 ```json
 {
   "scanId": "a1b2c3d4e5f6",
@@ -76,17 +137,39 @@ Antwort:
 }
 ```
 
-### Status prüfen
+**Status abfragen:**
 
 ```bash
-curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6
+curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6 \
+  -H "X-API-Key: $API_KEY"
 ```
 
-### Report abrufen (nach `finished`)
+**Alle Scans auflisten:**
 
 ```bash
-curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6/report
-curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6/sbom
+curl http://localhost:8000/api/v1/scans \
+  -H "X-API-Key: $API_KEY"
+```
+
+**Report (Vulnerabilities):**
+
+```bash
+curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6/report \
+  -H "X-API-Key: $API_KEY" | jq .
+```
+
+**SBOM (CycloneDX):**
+
+```bash
+curl http://localhost:8000/api/v1/scans/a1b2c3d4e5f6/sbom \
+  -H "X-API-Key: $API_KEY" | jq .
+```
+
+**Scan löschen:**
+
+```bash
+curl -X DELETE http://localhost:8000/api/v1/scans/a1b2c3d4e5f6 \
+  -H "X-API-Key: $API_KEY"
 ```
 
 ## Workflow
@@ -116,7 +199,11 @@ data/scans/{scanId}/
         └── sbom.cdx.json
 ```
 
-Keine Datenbank – alles liegt als Dateien im Verzeichnis. Nach einem Neustart bleiben die Scans erhalten (solange das Docker-Volume besteht).
+**Wichtig:** 
+- Keine Datenbank – alles liegt als Dateien im Verzeichnis
+- Docker-Compose nutzt Bind Mount (`./data:/app/data`), daher sind alle Dateien persistent
+- Nach `docker compose down` bleiben die Scans erhalten
+- Auch API Keys (`data/scans/api_keys.txt`) sind persistent
 
 ## Projektstruktur
 

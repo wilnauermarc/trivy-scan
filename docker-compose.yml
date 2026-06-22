@@ -10,7 +10,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - scan-data:/app/data
+      - ./data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       STORAGE_PATH: /app/data/scans
@@ -26,6 +26,3 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-
-volumes:
-  scan-data:

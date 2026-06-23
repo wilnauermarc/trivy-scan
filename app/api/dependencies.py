@@ -2,7 +2,6 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Header, Request, status
 
-from app.config import get_settings
 from app.services.auth_service import APIKeyManager
 from app.services.rate_limiter import RateLimiter
 from app.services.scan_service import ScanService

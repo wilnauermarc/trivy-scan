@@ -50,15 +50,40 @@ class FileStorage:
 
         logger.info("Archive extracted", extra={"workspace": str(workspace)})
 
-    def get_project_root(self, workspace: Path) -> Path:
+    def get_project_root(self, workspace: Path, relative_path: str | None = None) -> Path:
         """
         Returns the project root directory.
-        If the workspace contains a single top-level directory, returns that directory.
+        If relative_path is provided and exists within the workspace, returns that path.
+        Otherwise, if the workspace contains a single top-level directory, returns that directory.
         Otherwise, returns the workspace itself.
+        
+        Args:
+            workspace: The workspace directory
+            relative_path: Optional relative path within the workspace
+        
+        Returns:
+            The project root path
+        
+        Raises:
+            ValueError: If relative_path is provided but does not exist or points outside workspace
         """
         if not workspace.exists():
             return workspace
-
+        
+        # If a relative path is provided, validate and use it
+        if relative_path:
+            project_root = (workspace / relative_path).resolve()
+            
+            # Security check: ensure the resolved path is within the workspace
+            if not str(project_root).startswith(str(workspace.resolve())):
+                raise ValueError(f"Path traversal detected: {relative_path}")
+            
+            if not project_root.exists():
+                raise ValueError(f"Specified project path does not exist: {relative_path}")
+            
+            return project_root
+        
+        # No relative path provided - auto-detect single directory
         contents = list(workspace.iterdir())
         # Filter out files, only check directories
         directories = [item for item in contents if item.is_dir()]

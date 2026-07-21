@@ -7,6 +7,7 @@ from app.models.scan_job import ScanStatus
 
 class CreateScanRequest(BaseModel):
     download_url: HttpUrl = Field(..., alias="downloadUrl")
+    project_path: str | None = Field(None, alias="projectPath")
 
     model_config = ConfigDict(populate_by_name=True)
 

@@ -31,15 +31,16 @@ class JobStore:
         path.write_text(job.model_dump_json(indent=2), encoding="utf-8")
         return job
 
-    def create(self, scan_id: str, download_url: str) -> ScanJob:
+    def create(self, scan_id: str, download_url: str, project_path: str | None = None) -> ScanJob:
         job = ScanJob(
             scan_id=scan_id,
             download_url=download_url,
+            project_path=project_path,
             status=ScanStatus.QUEUED,
             created_at=datetime.now(UTC),
         )
         self._write(job)
-        logger.info("Scan job stored", extra={"scan_id": scan_id})
+        logger.info("Scan job stored", extra={"scan_id": scan_id, "project_path": project_path})
         return job
 
     def get(self, scan_id: str) -> ScanJob | None:

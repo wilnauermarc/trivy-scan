@@ -38,11 +38,11 @@ class ScanService:
     def generate_scan_id() -> str:
         return secrets.token_hex(6)
 
-    def create_scan(self, download_url: str) -> ScanResponse:
+    def create_scan(self, download_url: str, project_path: str | None = None) -> ScanResponse:
         scan_id = self.generate_scan_id()
-        job = self._jobs.create(scan_id=scan_id, download_url=download_url)
+        job = self._jobs.create(scan_id=scan_id, download_url=download_url, project_path=project_path)
         self._storage.prepare_scan_dirs(scan_id)
-        logger.info("Scan job created", extra={"scan_id": scan_id})
+        logger.info("Scan job created", extra={"scan_id": scan_id, "project_path": project_path})
         return ScanResponse(scan_id=job.scan_id, status=job.status)
 
     def get_scan(self, scan_id: str) -> ScanResponse:
@@ -99,12 +99,16 @@ class ScanService:
             await self._download.download_to_file(download_url, archive_path)
             await asyncio.to_thread(self._storage.extract_archive, archive_path, workspace)
             
-            # Get the actual project root (handles nested directories from archive)
-            project_root = self._storage.get_project_root(workspace)
-            logger.info("Using project root for scan", extra={"scan_id": scan_id, "project_root": str(project_root)})
+            # Get the actual project root using provided project_path or workspace
+            project_root = await asyncio.to_thread(
+                self._storage.get_project_root, 
+                workspace,
+                job.project_path
+            )
+            logger.info("Using project root for scan", extra={"scan_id": scan_id, "project_root": str(project_root), "project_path": job.project_path})
             
-            await asyncio.to_thread(self._trivy.scan_vulnerabilities, project_root, scan_id)
-            await asyncio.to_thread(self._trivy.generate_sbom, project_root, scan_id)
+            await asyncio.to_thread(self._trivy.scan_vulnerabilities, project_root, workspace, scan_id)
+            await asyncio.to_thread(self._trivy.generate_sbom, project_root, workspace, scan_id)
             self._jobs.mark_finished(scan_id)
             logger.info("Scan completed successfully", extra={"scan_id": scan_id})
 

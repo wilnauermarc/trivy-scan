@@ -59,7 +59,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 | Methode | Pfad | Beschreibung |
 |---------|------|--------------|
-| `POST` | `/api/v1/scans` | Neuen Scan anlegen |
+| `POST` | `/api/v1/scans` | Neuen Scan anlegen (mit optionalem `projectPath`) |
 | `GET` | `/api/v1/scans` | Alle Scans auflisten |
 | `GET` | `/api/v1/scans/{scanId}` | Scan-Status abfragen |
 | `GET` | `/api/v1/scans/{scanId}/report` | `vulnerabilities.json` laden |
@@ -136,6 +136,17 @@ Antwort:
   "status": "queued"
 }
 ```
+
+**Mit optionalem `projectPath` (für verschachtelte Archive):**
+
+```bash
+curl -X POST http://localhost:8000/api/v1/scans \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d "{\"downloadUrl\": \"$DOWNLOAD_URL\", \"projectPath\": \"path_to_project_folder\"}"
+```
+
+Der `projectPath` Parameter ist optional und spezifiziert einen relativen Pfad innerhalb des entpackten Archivs, der als Scan-Ziel verwendet werden soll. Falls nicht angegeben, wird automatisch erkannt (bei genau einem Top-Level-Verzeichnis).
 
 **Status abfragen:**
 
@@ -260,6 +271,7 @@ docker run --rm trivy-scan-api-test
 |------|-----|--------------|
 | `scan_id` | string | Öffentliche Scan-ID (= Ordnername) |
 | `download_url` | string | Quell-URL des TAR-Archivs |
+| `project_path` | string | Optionaler relativer Pfad im entpackten Archiv für Trivy-Scan |
 | `status` | enum | `queued`, `running`, `finished`, `failed` |
 | `created_at` | datetime | Erstellungszeitpunkt |
 | `started_at` | datetime | Start der Verarbeitung |

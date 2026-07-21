@@ -196,7 +196,7 @@ class TestTrivyService:
         mock_client.containers.run.return_value = b""
 
         service = TrivyService(settings=settings, docker_client=mock_client)
-        result = service.scan_vulnerabilities(workspace, "scan-1")
+        result = service.scan_vulnerabilities(workspace, workspace, "scan-1")
 
         assert result.name == VULNERABILITIES_REPORT
         mock_client.containers.run.assert_called_once()
@@ -211,7 +211,7 @@ class TestTrivyService:
         service = TrivyService(settings=settings, docker_client=mock_client)
 
         with pytest.raises(TrivyError, match="Vulnerability report was not created"):
-            service.scan_vulnerabilities(workspace, "scan-1")
+            service.scan_vulnerabilities(workspace, workspace, "scan-1")
 
     def test_generate_sbom_success(self, tmp_path: Path, settings: Settings) -> None:
         workspace = tmp_path / "workspace"
@@ -224,7 +224,7 @@ class TestTrivyService:
         mock_client.containers.run.return_value = b""
 
         service = TrivyService(settings=settings, docker_client=mock_client)
-        result = service.generate_sbom(workspace, "scan-1")
+        result = service.generate_sbom(workspace, workspace, "scan-1")
 
         assert result.name == SBOM_REPORT
 
@@ -272,13 +272,13 @@ class TestScanService:
 
         mock_trivy = MagicMock()
 
-        def fake_vuln(workspace: Path, scan_id: str) -> Path:
+        def fake_vuln(project_root: Path, workspace: Path, scan_id: str) -> Path:
             path = file_storage.get_vulnerabilities_report(scan_id)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('{"Results": []}')
             return path
 
-        def fake_sbom(workspace: Path, scan_id: str) -> Path:
+        def fake_sbom(project_root: Path, workspace: Path, scan_id: str) -> Path:
             path = file_storage.get_sbom_report(scan_id)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('{"bomFormat": "CycloneDX"}')

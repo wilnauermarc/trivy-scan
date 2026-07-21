@@ -15,7 +15,7 @@ async def create_scan(
     worker: ScanWorkerDep,
     api_key: APIKeyDep,
 ) -> ScanResponse:
-    response = scan_service.create_scan(str(body.download_url))
+    response = scan_service.create_scan(str(body.download_url), body.project_path)
     worker.submit(scan_service.execute_scan(response.scan_id))
     return response
 

@@ -90,11 +90,19 @@ class TrivyService:
         except DockerException as exc:
             raise TrivyError(f"Trivy scan failed: {exc}") from exc
 
-    def scan_vulnerabilities(self, workspace: Path, scan_id: str) -> Path:
+    def scan_vulnerabilities(self, project_root: Path, workspace: Path, scan_id: str) -> Path:
         reports_dir = workspace / "reports"
         reports_dir.mkdir(parents=True, exist_ok=True)
         output_path = reports_dir / VULNERABILITIES_REPORT
         mount = self._resolve_mount(workspace)
+        
+        # Get the relative path from workspace to project_root for scanning
+        try:
+            relative_project = project_root.relative_to(workspace)
+            scan_target = f"{mount.workspace}/{relative_project.as_posix()}"
+        except ValueError:
+            # project_root is not within workspace, use it as-is
+            scan_target = mount.workspace
 
         command = [
             "fs",
@@ -104,7 +112,7 @@ class TrivyService:
             "json",
             "--output",
             f"{mount.reports_dir}/{VULNERABILITIES_REPORT}",
-            mount.workspace,
+            scan_target,
         ]
         self._run_trivy(workspace, command, scan_id)
 
@@ -113,11 +121,19 @@ class TrivyService:
 
         return output_path
 
-    def generate_sbom(self, workspace: Path, scan_id: str) -> Path:
+    def generate_sbom(self, project_root: Path, workspace: Path, scan_id: str) -> Path:
         reports_dir = workspace / "reports"
         reports_dir.mkdir(parents=True, exist_ok=True)
         output_path = reports_dir / SBOM_REPORT
         mount = self._resolve_mount(workspace)
+        
+        # Get the relative path from workspace to project_root for scanning
+        try:
+            relative_project = project_root.relative_to(workspace)
+            scan_target = f"{mount.workspace}/{relative_project.as_posix()}"
+        except ValueError:
+            # project_root is not within workspace, use it as-is
+            scan_target = mount.workspace
 
         command = [
             "fs",
@@ -125,7 +141,7 @@ class TrivyService:
             "cyclonedx",
             "--output",
             f"{mount.reports_dir}/{SBOM_REPORT}",
-            mount.workspace,
+            scan_target,
         ]
         self._run_trivy(workspace, command, scan_id)
 

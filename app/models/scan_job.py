@@ -14,6 +14,7 @@ class ScanStatus(str, enum.Enum):
 class ScanJob(BaseModel):
     scan_id: str
     download_url: str
+    project_path: str | None = None
     status: ScanStatus = ScanStatus.QUEUED
     created_at: datetime
     started_at: datetime | None = None

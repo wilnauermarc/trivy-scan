@@ -1,4 +1,4 @@
-# Einzige Datei, die dein Freund neben dem Projektordner braucht.
+# Einziele Datei, die dein Freund neben dem Projektordner braucht.
 # Start: docker compose up --build
 
 name: trivy-scan-api
@@ -7,6 +7,7 @@ services:
   api:
     build: .
     image: trivy-scan-api:latest
+    container_name: trivy-scan-api
     ports:
       - "8000:8000"
     volumes:
@@ -15,10 +16,14 @@ services:
     environment:
       STORAGE_PATH: /app/data/scans
       DATA_MOUNT_PATH: /app/data
-      DOCKER_SCAN_VOLUME: trivy-scan-api_scan-data
+      HOST_DATA_MOUNT_PATH: /home/jcastill/code/trivy-scan-api/data
       LOG_LEVEL: INFO
       TRIVY_IMAGE: aquasec/trivy:latest
-      DOWNLOAD_MAX_BYTES: 524288000
+      DOWNLOAD_MAX_BYTES: 2147483648
+      DOWNLOAD_TIMEOUT_SECONDS: 3600
+      DOWNLOAD_CHUNK_TIMEOUT_SECONDS: 600
+    networks:
+      - default
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]

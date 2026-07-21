@@ -50,6 +50,25 @@ class FileStorage:
 
         logger.info("Archive extracted", extra={"workspace": str(workspace)})
 
+    def get_project_root(self, workspace: Path) -> Path:
+        """
+        Returns the project root directory.
+        If the workspace contains a single top-level directory, returns that directory.
+        Otherwise, returns the workspace itself.
+        """
+        if not workspace.exists():
+            return workspace
+
+        contents = list(workspace.iterdir())
+        # Filter out files, only check directories
+        directories = [item for item in contents if item.is_dir()]
+
+        # If there's exactly one directory, it's likely the extracted project
+        if len(directories) == 1:
+            return directories[0]
+
+        return workspace
+
     def get_vulnerabilities_report(self, scan_id: str) -> Path:
         return self.get_reports_dir(scan_id) / VULNERABILITIES_REPORT
 

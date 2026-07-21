@@ -98,8 +98,13 @@ class ScanService:
         try:
             await self._download.download_to_file(download_url, archive_path)
             await asyncio.to_thread(self._storage.extract_archive, archive_path, workspace)
-            await asyncio.to_thread(self._trivy.scan_vulnerabilities, workspace, scan_id)
-            await asyncio.to_thread(self._trivy.generate_sbom, workspace, scan_id)
+            
+            # Get the actual project root (handles nested directories from archive)
+            project_root = self._storage.get_project_root(workspace)
+            logger.info("Using project root for scan", extra={"scan_id": scan_id, "project_root": str(project_root)})
+            
+            await asyncio.to_thread(self._trivy.scan_vulnerabilities, project_root, scan_id)
+            await asyncio.to_thread(self._trivy.generate_sbom, project_root, scan_id)
             self._jobs.mark_finished(scan_id)
             logger.info("Scan completed successfully", extra={"scan_id": scan_id})
 

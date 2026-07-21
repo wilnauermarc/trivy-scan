@@ -13,8 +13,9 @@ class Settings(BaseSettings):
     data_mount_path: Path = Path("./data")
     docker_scan_volume: str | None = None
     host_data_mount_path: Path | None = None
-    download_max_bytes: int = 500 * 1024 * 1024  # 500 MB
-    download_timeout_seconds: int = 300  # 5 minutes
+    download_max_bytes: int = 2 * 1024 * 1024 * 1024  # 2 GB
+    download_timeout_seconds: int = 3600  # 60 minutes
+    download_chunk_timeout_seconds: int = 600  # timeout for each chunk (10 minutes)
     trivy_image: str = "aquasec/trivy:latest"
     log_level: str = "INFO"
 
